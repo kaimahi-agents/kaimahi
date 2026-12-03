@@ -104,6 +104,7 @@ type offlineValues struct {
 type offlineInstallBundle struct {
 	chart, values       []byte
 	version, appVersion string
+	dashboard           bool
 	images              []offlineImageRow
 	diffIDs             map[string][]string
 	workloads           map[string]offlineWorkload
@@ -169,7 +170,7 @@ func loadOfflineInstall(root *fileaccess.Directory, m offlineManifest, p offline
 			return nil, fmt.Errorf("offline disabled artifact provenance mismatch")
 		}
 	}
-	bundle := &offlineInstallBundle{chart: chart, version: pin.Chart.Version, appVersion: pin.Chart.AppVersion, images: m.Images, diffIDs: map[string][]string{}}
+	bundle := &offlineInstallBundle{chart: chart, version: pin.Chart.Version, appVersion: pin.Chart.AppVersion, dashboard: offlineDashboard(p, m.Platform.Architecture), images: m.Images, diffIDs: map[string][]string{}}
 	for _, row := range m.Images {
 		image, ok := pin.Images[row.Component]
 		child := image.Platforms[m.Platform.Architecture]
@@ -392,10 +393,10 @@ func (a *App) renderOfflineChart(b *offlineInstallBundle) error {
 	if err != nil {
 		return fmt.Errorf("offline chart render: %w", err)
 	}
-	b.workloads, err = offlineRenderAudit(raw, b.images)
+	b.workloads, err = offlineRenderAudit(raw, b.images, b.dashboard)
 	return err
 }
-func offlineRenderAudit(raw []byte, images []offlineImageRow) (map[string]offlineWorkload, error) {
+func offlineRenderAudit(raw []byte, images []offlineImageRow, dashboard bool) (map[string]offlineWorkload, error) {
 	expected := map[string]struct{ container, component string }{"orka-api-controller": {"controller", "controller"}, "orka-api-workspace-publisher": {"publisher", "publisher"}, "orka-api-scm-egress-proxy": {"proxy", "controller"}}
 	refs := map[string]string{}
 	for _, r := range images {
@@ -477,13 +478,24 @@ func offlineRenderAudit(raw []byte, images []offlineImageRow) (map[string]offlin
 					return nil, fmt.Errorf("offline render requires unique %s image flag", component)
 				}
 			}
+			served := 0
 			for _, arg := range c.Args {
 				flag := strings.TrimLeft(arg, "-")
+				if dashboard && (flag == "dashboard-enabled" || strings.HasPrefix(flag, "dashboard-enabled=")) {
+					if arg != "--dashboard-enabled=true" {
+						return nil, fmt.Errorf("offline render dashboard flag mismatch")
+					}
+					served++
+					continue
+				}
 				for _, disabled := range strings.Fields("acp-toolboxes-enabled acp-workspace-dispatch-enabled substrate-mcp-tools-enabled connectors-enabled dashboard-enabled enable-agent-hosts agent-host-agent-image acp-provider-proxy-base-url") {
 					if flag == disabled || strings.HasPrefix(flag, disabled+"=") {
 						return nil, fmt.Errorf("offline render enables disabled component")
 					}
 				}
+			}
+			if dashboard && served != 1 {
+				return nil, fmt.Errorf("offline render requires one dashboard flag")
 			}
 			for _, name := range []string{"codex", "claude", "copilot", "opencode"} {
 				for _, arg := range c.Args {

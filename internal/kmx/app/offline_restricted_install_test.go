@@ -195,7 +195,7 @@ func TestOfflineRestrictedInstallActualHelm(t *testing.T) {
 					for i := range images {
 						images[i].ManifestDigest = p.Install.Images[images[i].Component].Platforms[arch].ManifestDigest
 					}
-					workloads, err := offlineRenderAudit(raw, images)
+					workloads, err := offlineRenderAudit(raw, images, b.install.dashboard)
 					if err != nil {
 						t.Fatal(err)
 					}

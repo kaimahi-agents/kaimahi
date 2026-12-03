@@ -1682,6 +1682,10 @@ The additional
 [Task-cancel profile](../internal/kmx/app/offline_profiles/orka-3cb1f0df-native-v1.json)
 `orka-3cb1f0df-native/v1` has SHA-256
 `20647cab1e653394fe7466608a08dd816f05d1a44bc8a8598fa478f7e20fc8f5`.
+The additional
+[dashboard profile](../internal/kmx/app/offline_profiles/orka-3cb1f0df-native-dashboard-v1.json)
+`orka-3cb1f0df-native-dashboard/v1` has SHA-256
+`7f561e464fa59073f708da706e48de5fb3adb74f465ddf0499482d10281effd8`.
 The manifest selects one of these compiled profiles; hashes and source identities
 cannot be mixed. No bundle input or environment variable can replace catalog pins.
 
@@ -1823,6 +1827,21 @@ only complete same-architecture controller/AI-worker tuples from this profile or
 `7916cd1c`, with the matching chart identity. Cross-profile or cross-architecture
 image pairs refuse; recognition does not reverify a bundle or attest live RBAC.
 
+#### Dashboard source profile
+
+`orka-3cb1f0df-native-dashboard/v1` is for offline installs that serve the Orka
+dashboard. It is the Task-cancel profile with one change:
+`controller.dashboard.enabled` is `true` for both platforms, so the controller
+serves Orka's web dashboard on its API port and `orka dashboard` works against
+the installation. Source, chart, images, RBAC and every
+other value are identical, and the same retained fixtures apply. The manifest's
+`dashboard` component must be `true` with this profile and `false` with every
+other; the render audit requires exactly one `--dashboard-enabled=true` controller
+argument and still refuses every other disabled component. Serving the dashboard
+grants no permission: the dashboard calls the same authenticated API, and access
+still needs a bearer token for a subject the cluster's RBAC allows. No ingress,
+Service or port is added.
+
 #### Manifest input
 
 `DIR/install.json` is a closed JSON object. Every field below is required.
@@ -1895,6 +1914,9 @@ the verified config's rootfs diff IDs. No pull or fallback repairs a mismatch.
   "ingress": false
 }
 ```
+
+`dashboard` is `true` only with the
+[dashboard profile](#dashboard-source-profile).
 
 Node creation and exact reuse were walked on Linux amd64 with classic Docker
 29.9.2, kind 0.33.0, kubectl 1.35.1 and node v1.35.0. This is not blocked-egress
