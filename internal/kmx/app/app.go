@@ -23,7 +23,8 @@
 // Offline cluster bring-up validates a closed manifest and clean binary identity
 // against an embedded catalog. The source-packaged 7916cd1c and 3cb1f0df profiles
 // record chart provenance and enable restricted AI workers; 3cb1f0df adds Task
-// cancel support. The 59703d6e profile is retained unchanged.
+// cancel support, and its dashboard variant only serves the web dashboard.
+// The 59703d6e profile is retained unchanged.
 // Cluster bring-up reads only pinned node evidence;
 // no-provider Orka install additionally verifies retained chart/image bytes,
 // generated values, local rendering and every schedulable node CRI reference.

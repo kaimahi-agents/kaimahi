@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -53,7 +54,12 @@ func TestOfflineRestrictedValueAliasesRefused(t *testing.T) {
 // Read the shipped bytes, whose exact hash is the catalog authority.
 func offlineSourceProfileFixture(t *testing.T, key string) ([]byte, offlineProfile) {
 	t.Helper()
-	raw, err := os.ReadFile("offline_profiles/orka-" + key + "-native-v1.json")
+	name := "orka-" + key + "-native-v1.json"
+	// A variant key such as 3cb1f0df-dashboard names orka-3cb1f0df-native-dashboard-v1.json.
+	if source, variant, ok := strings.Cut(key, "-"); ok {
+		name = "orka-" + source + "-native-" + variant + "-v1.json"
+	}
+	raw, err := os.ReadFile("offline_profiles/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -401,7 +401,7 @@ func TestOfflineInstallRenderRefusals(t *testing.T) {
 			return s + "\\n---\\nkind: Pod\\nmetadata: {name: surprise}\\nspec: {containers: [{image: foreign}]}"
 		},
 	} {
-		if _, err := offlineRenderAudit([]byte(mutate(string(raw))), b.install.images); err == nil {
+		if _, err := offlineRenderAudit([]byte(mutate(string(raw))), b.install.images, false); err == nil {
 			t.Fatal("unsafe render accepted")
 		}
 	}
