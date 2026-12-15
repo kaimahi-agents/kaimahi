@@ -6,6 +6,17 @@ import (
 	"testing"
 )
 
+func TestBridgeNodeRejectsOrdinaryHosts(t *testing.T) {
+	t.Setenv(bridgeSelector, "")
+	for _, step := range []string{BridgeNodeStep, "cluster"} {
+		if !errors.Is(bridgeUp(nil, UpOptions{Step: step}), errInvalidGuest) {
+			t.Fatal("missing bundle accepted")
+		}
+		if !errors.Is(bridgeUp(nil, UpOptions{Step: step, OfflineBundle: "nonexistent", CredentialMount: "bad"}), errInvalidGuest) {
+			t.Fatal("invalid mount accepted")
+		}
+	}
+}
 func TestBridgeCacheInspectFailure(t *testing.T) {
 	rows := []offlineImageRow{{Component: "first"}, {Component: "second"}, {Component: "third"}}
 	for _, parallel := range []bool{false, true} {

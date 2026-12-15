@@ -140,8 +140,7 @@ func newUpCommand(state *commandState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "up", Short: "Bring up the local runtime",
 		Long: "Bring up the local runtime.\n\n" +
-			"An offline bundle requires --step cluster and guest-supplied tools/cache.\n" +
-			"It verifies only the pinned native Linux node, not chart/application inputs.\n" +
+			"Use --step cluster for an offline bundle with guest-supplied tools and cache.\n" +
 			"No downloads, model setup or Orka install run in that path.\n" +
 			"Podman, non-classic Docker stores and arm64 execution remain unverified.",
 		Example: "  kmx cluster up\n" +
@@ -151,15 +150,18 @@ func newUpCommand(state *commandState) *cobra.Command {
 			if err := cobra.NoArgs(cmd, args); err != nil {
 				return err
 			}
-			if cmd.Flags().Changed("credential-mount") && (opt.CredentialMount != "copilot-v1" || opt.Step != "cluster") {
-				return fmt.Errorf("--credential-mount requires copilot-v1 and --step cluster")
+			if opt.Step == app.BridgeNodeStep && strings.TrimSpace(opt.OfflineBundle) == "" {
+				return fmt.Errorf("bridge-node requires --offline-bundle")
+			}
+			if cmd.Flags().Changed("credential-mount") && (opt.CredentialMount != "copilot-v1" || (opt.Step != "cluster" && opt.Step != app.BridgeNodeStep)) {
+				return fmt.Errorf("--credential-mount requires copilot-v1 and --step cluster or bridge-node")
 			}
 			if cmd.Flags().Changed("offline-bundle") {
 				if strings.TrimSpace(opt.OfflineBundle) == "" {
 					return fmt.Errorf("--offline-bundle requires a non-empty directory")
 				}
-				if opt.Step != "cluster" {
-					return fmt.Errorf("--offline-bundle requires --step cluster")
+				if opt.Step != "cluster" && opt.Step != app.BridgeNodeStep {
+					return fmt.Errorf("--offline-bundle requires --step cluster or bridge-node")
 				}
 			}
 			return nil

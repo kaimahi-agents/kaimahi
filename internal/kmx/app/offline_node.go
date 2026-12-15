@@ -25,6 +25,9 @@ func (a *App) UpWithOptions(opt UpOptions) error {
 	if bridgeSelected() {
 		return bridgeUp(a, opt)
 	}
+	if opt.Step == BridgeNodeStep {
+		return errInvalidGuest
+	}
 	if opt.CredentialMount != "" {
 		if opt.CredentialMount != "copilot-v1" || opt.Step != "cluster" || runtime.GOOS != "linux" || a.Cfg.ContainerEngine != "docker" {
 			return fmt.Errorf("credential mount requires copilot-v1, Linux Docker and --step cluster")

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -184,5 +185,54 @@ func TestBridgeConnection(t *testing.T) {
 	cfg.Contexts[0].Context.Cluster = "other"
 	if verifyBridgeConnection(testBridgeIdentity{}, "selected", cfg, expected) == nil {
 		t.Fatal("accepted mismatched cluster")
+	}
+}
+
+func TestBridgeReadinessPhase(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX stub executables")
+	}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	fakeTool(t, dir, "kubectl", `case "$*" in
+		"--context selected get --raw=/readyz") echo "$READINESS";;
+		"--context selected -n kube-system rollout status deployment/coredns --timeout=120s") : > "$DNS_MARKER"; exit "$DNS_EXIT";;
+		*) exit 2;;
+	esac`)
+	for _, tc := range []struct {
+		name, readiness, dnsExit      string
+		prepare, wantDNS, wantFailure bool
+	}{
+		{"cluster", "ok", "0", false, true, false},
+		{"cluster-dns-failed", "ok", "1", false, true, true},
+		{"cluster-api-failed", "unavailable", "0", false, false, true},
+		{"node", "ok", "1", true, false, false},
+		{"node-api-failed", "unavailable", "0", true, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			marker := filepath.Join(dir, tc.name)
+			t.Setenv("DNS_MARKER", marker)
+			t.Setenv("DNS_EXIT", tc.dnsExit)
+			t.Setenv("READINESS", tc.readiness)
+			var events []string
+			a := New(&config.Config{KubeContext: "selected"}).WithProvisioningProgress(func(label, status string, cause error) {
+				if MachineProvisioningStage("cluster.up", label) != "cluster" || (cause != nil) != (status == "failed") {
+					t.Fatalf("unexpected Bridge event %q %q %v", label, status, cause)
+				}
+				events = append(events, status)
+			})
+			a.Err = io.Discard
+			err := verifyBridgeServices(a, tc.prepare)
+			want := "active,done"
+			if tc.wantFailure {
+				want = "active,failed"
+			}
+			if (err != nil) != tc.wantFailure || strings.Join(events, ",") != want {
+				t.Fatalf("events %v, error %v", events, err)
+			}
+			if _, err := os.Stat(marker); (tc.wantDNS && err != nil) || (!tc.wantDNS && !os.IsNotExist(err)) {
+				t.Fatalf("wrong DNS verification, expected %t: %v", tc.wantDNS, err)
+			}
+		})
 	}
 }

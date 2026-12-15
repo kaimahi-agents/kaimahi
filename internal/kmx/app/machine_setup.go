@@ -33,6 +33,9 @@ func (a *App) WithProvisioningProgress(observer func(name, status string, err er
 // MachineProvisioningStage excludes raw phase text from the wire contract.
 func MachineProvisioningStage(operation, label string) string {
 	if operation == "cluster.up" {
+		if label == BridgeVerificationPhase {
+			return "cluster"
+		}
 		for _, stage := range UpSteps {
 			if label == upPhaseName(stage) {
 				return stage
