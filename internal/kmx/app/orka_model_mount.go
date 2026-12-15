@@ -106,15 +106,15 @@ func (a *App) checkModelNodeMounts() error {
 	if err != nil {
 		return err
 	}
-	raw, err := a.offlineCapture("kind", "get", "nodes", "--name", a.Cfg.KindCluster)
+	return nodeAccessFor(a).checkMount(identity)
+}
+func (k kindNodes) checkMount(identity string) error {
+	a := k.a
+	names, err := k.nodes(nil)
 	if err != nil {
 		return err
 	}
-	names, err := offlineNodeNames(raw)
-	if err != nil {
-		return err
-	}
-	raw, err = a.offlineCapture("docker", "ps", "-a", "--filter", "label=io.x-k8s.kind.cluster="+a.Cfg.KindCluster, "--format", "{{.Names}}")
+	raw, err := a.offlineCapture("docker", "ps", "-a", "--filter", "label=io.x-k8s.kind.cluster="+a.Cfg.KindCluster, "--format", "{{.Names}}")
 	if err != nil {
 		return err
 	}

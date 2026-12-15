@@ -10,14 +10,10 @@ import (
 	"github.com/kaimahi-agents/kaimahi/internal/kmx/scaffold"
 )
 
-// The guest runtime must contain exactly the kind nodes whose binds we inspect.
+// The guest runtime must contain exactly the nodes whose mounts we inspect.
 func (a *App) modelGatewayNodes(ctx context.Context) ([]string, error) {
 	a = a.withRunContext(ctx)
-	raw, err := a.offlineCapture("kind", "get", "nodes", "--name", a.Cfg.KindCluster)
-	if err != nil {
-		return nil, err
-	}
-	names, err := offlineNodeNames(raw)
+	names, err := nodeAccessFor(a).nodes(nil)
 	if err != nil {
 		return nil, err
 	}
@@ -157,20 +153,12 @@ func (a *App) modelGatewayStopped(ctx context.Context, root modelOwnedResource, 
 		return err
 	}
 	for _, node := range nodes {
-		raw, err := a.offlineCapture("docker", "container", "inspect", node)
+		raw, running, err := nodeAccessFor(a).processes(node)
 		if err != nil {
 			return err
 		}
-		var rows []struct{ State struct{ Running *bool } }
-		if offlineJSON(raw, &rows, false) != nil || len(rows) != 1 || rows[0].State.Running == nil {
-			return fmt.Errorf("model node state unavailable")
-		}
-		if !*rows[0].State.Running {
+		if !running {
 			continue
-		}
-		raw, err = a.offlineCapture("docker", "exec", node, "crictl", "ps", "-a", "-o", "json")
-		if err != nil {
-			return err
 		}
 		var list map[string]any
 		if modelJSON(raw, &list) != nil {
