@@ -116,3 +116,15 @@ func TestOrkaInstallRefusesOldChartWithoutApplyingCRDs(t *testing.T) {
 		t.Fatalf("old chart mutated:\n%s", calls)
 	}
 }
+
+func TestEstablishedBridgeCRDs(t *testing.T) {
+	const reviewed = "0c6052416e90b9c6df1427a3249097169123982bc5402cf19256bef31d595a9d"
+	if !establishedBridgeCRDs(true, true, 29, reviewed) {
+		t.Fatal("reviewed single-node chart declined")
+	}
+	if establishedBridgeCRDs(false, true, 29, reviewed) || establishedBridgeCRDs(true, false, 29, reviewed) ||
+		establishedBridgeCRDs(true, true, 28, reviewed) || establishedBridgeCRDs(true, true, 30, reviewed) ||
+		establishedBridgeCRDs(true, true, 29, strings.Repeat("a", 64)) {
+		t.Fatal("Helm must retain CRD handling for unreviewed charts or targets")
+	}
+}

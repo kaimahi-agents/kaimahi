@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -105,6 +106,27 @@ func (a *App) applyOrkaCRDs(crds []byte, dryRun bool) error {
 	return a.applyOrkaCRDsFor(crds, dryRun, false)
 }
 func (a *App) applyOrkaCRDsFor(crds []byte, dryRun, offline bool) error {
+	return a.applyDefinitions(crds, dryRun, offline, nil)
+}
+
+func (a *App) applyBridgeDefinitions(crds []byte, root string) error {
+	return a.applyBridgeSet(crds, root, nil)
+}
+func (a *App) applyBridgeSet(crds []byte, root string, applied map[string]string) (result error) {
+	channel, err := openCRDConnection(a.operationContext(), a.Run, a.kubectl(), root)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := channel.close(); err != nil && result == nil {
+			result = err
+		}
+	}()
+	channel.applied = applied
+	return a.applyDefinitions(crds, false, true, channel)
+}
+
+func (a *App) applyDefinitions(crds []byte, dryRun, offline bool, channel *crdConnection) error {
 	decoder := yaml.NewDecoder(bytes.NewReader(crds))
 	quiet := *a.Run
 	quiet.Echo = false
@@ -122,7 +144,9 @@ func (a *App) applyOrkaCRDsFor(crds []byte, dryRun, offline bool) error {
 			continue
 		}
 		var identity struct {
-			Metadata struct {
+			APIVersion string `yaml:"apiVersion"`
+			Kind       string `yaml:"kind"`
+			Metadata   struct {
 				Name string `yaml:"name"`
 			} `yaml:"metadata"`
 		}
@@ -139,7 +163,12 @@ func (a *App) applyOrkaCRDsFor(crds []byte, dryRun, offline bool) error {
 		}
 		args = append(args, "-f", "-")
 		var applyErr error
-		if offline {
+		if channel != nil {
+			if identity.APIVersion != "apiextensions.k8s.io/v1" || identity.Kind != "CustomResourceDefinition" {
+				return fmt.Errorf("unexpected CRD type")
+			}
+			applyErr = channel.apply(a.operationContext(), identity.Metadata.Name, body)
+		} else if offline {
 			_, applyErr = a.offlineInput(body, "kubectl", a.kubectl(args...)...)
 		} else {
 			applyErr = quiet.RunStdin(body, "kubectl", a.kubectl(args...)...)
@@ -340,12 +369,31 @@ func (a *App) applyOrkaChartFor(chart []byte, offline *offlineInstallBundle) err
 	}
 	quiet := *a.Run
 	quiet.Echo = false
-	fmt.Fprintf(a.Err, "kubectl --context %s apply --server-side --field-manager=kmx -f - # (%d CRDs, applied separately)\n", a.Cfg.KubeContext, count)
-	if err := a.applyOrkaCRDsFor(crds, false, offline != nil); err != nil {
-		return err
+	var applied map[string]string
+	if offline != nil && offline.singleNode && a.bridgeHost != nil {
+		if establishedBridgeCRDs(offline.singleNode, true, count, offlineHash(chart)) {
+			applied = make(map[string]string, count)
+		}
+		fmt.Fprintf(a.Err, "Applying %d verified Orka CRDs separately over the local kubectl socket (server-side, field manager kmx)\n", count)
+		if err := a.applyBridgeSet(crds, "/run", applied); err != nil {
+			return err
+		}
+	} else {
+		fmt.Fprintf(a.Err, "kubectl --context %s apply --server-side --field-manager=kmx -f - # (%d CRDs, applied separately)\n", a.Cfg.KubeContext, count)
+		if err := a.applyOrkaCRDsFor(crds, false, offline != nil); err != nil {
+			return err
+		}
 	}
 	var waitErr error
-	if offline != nil {
+	if applied != nil {
+		if len(applied) != count {
+			return fmt.Errorf("incomplete CRD set")
+		}
+		waitErr = waitForBridgeSet(a.operationContext(), applied, func(ctx context.Context) ([]byte, error) {
+			probe := a.withRunContext(ctx)
+			return probe.offlineCapture("kubectl", probe.kubectl("get", "crd", "--request-timeout=10s", "-o", bridgeConditions)...)
+		})
+	} else if offline != nil {
 		_, waitErr = a.offlineInput(crds, "kubectl", a.kubectl("wait", "--for=condition=Established", "--timeout=120s", "-f", "-")...)
 	} else {
 		waitErr = quiet.RunStdin(crds, "kubectl", a.kubectl("wait", "--for=condition=Established", "--timeout=120s", "-f", "-")...)
@@ -371,7 +419,11 @@ func (a *App) applyOrkaChartFor(chart []byte, offline *offlineInstallBundle) err
 		"--set-string", "controller.acpRuntime.opencodeImage=" + orkaOpencodeImage}
 	var installErr error
 	if offline != nil {
-		_, installErr = a.offlineInput(offline.values, "helm", "install", orkaRelease, file.Name(), "-n", OrkaNamespace, "--kube-context", a.Cfg.KubeContext, "--create-namespace", "--wait", "--timeout", "10m", "-f", "-")
+		offlineArgs := []string{"install", orkaRelease, file.Name(), "-n", OrkaNamespace, "--kube-context", a.Cfg.KubeContext, "--create-namespace", "--wait", "--timeout", "10m", "-f", "-"}
+		if establishedBridgeCRDs(offline.singleNode, a.bridgeHost != nil, count, offlineHash(chart)) {
+			offlineArgs = append(offlineArgs, "--skip-crds")
+		}
+		_, installErr = a.offlineInput(offline.values, "helm", offlineArgs...)
 	} else {
 		installErr = quiet.Run("helm", args...)
 	}
@@ -382,4 +434,8 @@ func (a *App) applyOrkaChartFor(chart []byte, offline *offlineInstallBundle) err
 		return a.verifyOfflineWorkloads(offline, true)
 	}
 	return nil
+}
+
+func establishedBridgeCRDs(singleNode, ownedHost bool, count int, chartSHA256 string) bool {
+	return singleNode && ownedHost && count == 29 && chartSHA256 == "0c6052416e90b9c6df1427a3249097169123982bc5402cf19256bef31d595a9d"
 }
