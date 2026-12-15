@@ -20,7 +20,10 @@ func (a *App) modelGatewayNodes(ctx context.Context) ([]string, error) {
 	var list struct {
 		APIVersion, Kind string
 		Metadata         struct{ Continue string }
-		Items            []struct{ Metadata struct{ Name string } }
+		Items            []struct {
+			Metadata struct{ Name string }
+			Status   struct{ NodeInfo struct{ MachineID string } }
+		}
 	}
 	observer := toolObserver{a: a, ctx: ctx}
 	if !observer.get("/api/v1/nodes?limit=64", &list) || list.APIVersion != "v1" || list.Kind != "NodeList" || list.Metadata.Continue != "" || len(list.Items) == 0 || len(list.Items) > 64 {
@@ -28,6 +31,9 @@ func (a *App) modelGatewayNodes(ctx context.Context) ([]string, error) {
 	}
 	observed := []string{}
 	for _, node := range list.Items {
+		if a.bridgeHost != nil && !a.bridgeHost.MatchesNode(node.Metadata.Name, node.Status.NodeInfo.MachineID) {
+			return nil, errInvalidGuest
+		}
 		observed = append(observed, node.Metadata.Name)
 	}
 	slices.Sort(observed)

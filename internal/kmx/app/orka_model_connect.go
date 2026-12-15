@@ -154,7 +154,7 @@ func (a *App) ConnectOrkaModel(opt OrkaModelConnectOptions) (result OrkaModelRes
 	if a == nil || a.Cfg == nil || a.Run == nil || a.Cfg.KubeContext == "" || !modelUUID(opt.OperationID) || !modelUUID(opt.CredentialGeneration) || opt.Namespace != OrkaNamespace || !validModelRoute(opt.Route, opt.Vendor) || !modelResourceName(opt.Provider) || len(opt.Provider) > 45 || !verificationIdentity(opt.Model) || strings.EqualFold(opt.Model, "auto") {
 		return result, modelFailure("invalid_arguments", nil)
 	}
-	if runtime.GOOS != "linux" || a.Cfg.ContainerEngine != "docker" {
+	if runtime.GOOS != "linux" || !bridgeSelected() && a.Cfg.ContainerEngine != "docker" {
 		return result, modelFailure("unsupported", nil)
 	}
 	bounded, cancel := a.waitContext(a.operationContext(), "orka-model-operation", 2*time.Minute)
@@ -169,6 +169,11 @@ func (a *App) ConnectOrkaModel(opt OrkaModelConnectOptions) (result OrkaModelRes
 	ctx := a.operationContext()
 	if _, err = a.verifyOfflineKubeconfig(true); err != nil {
 		return result, modelFailure("permission_denied", err)
+	}
+	if a.bridgeHost != nil {
+		if _, err = verifyBridgeNode(a); err != nil {
+			return result, modelFailure("permission_denied", err)
+		}
 	}
 	stage := "preflight"
 	var record *modelRecord
@@ -199,7 +204,7 @@ func (a *App) ConnectOrkaModel(opt OrkaModelConnectOptions) (result OrkaModelRes
 	if err = a.modelCredentialInput(opt.Route); err != nil {
 		return result, modelFailure("credential_unavailable", err)
 	}
-	if a.Cfg.ContainerEngine != "docker" {
+	if a.bridgeHost == nil && a.Cfg.ContainerEngine != "docker" {
 		return result, modelFailure("unsupported", nil)
 	}
 	if err = a.checkModelNodeMounts(); err != nil {

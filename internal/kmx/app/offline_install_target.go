@@ -44,24 +44,20 @@ func (a *App) offlineInstallCache(b *offlineNodeBundle) error {
 	if err := a.offlineInstallGuard(); err != nil {
 		return err
 	}
-	raw, err := a.offlineCapture("kubectl", a.kubectl("get", "nodes", "-o", "json")...)
-	if err != nil {
-		return err
-	}
-	var list struct {
-		Items []struct {
-			Metadata struct {
-				Name              string
-				DeletionTimestamp *string
-			}
-			Spec   struct{ Unschedulable bool }
-			Status struct {
-				NodeInfo struct{ OperatingSystem, Architecture string }
-			}
+	var list installNodeList
+	if a.bridgeHost != nil {
+		list, err = verifyBridgeNode(a)
+		if err != nil {
+			return err
 		}
-	}
-	if offlineJSON(raw, &list, false) != nil || len(list.Items) != len(names) {
-		return fmt.Errorf("offline Kubernetes/kind node inventory mismatch")
+	} else {
+		raw, err := a.offlineCapture("kubectl", a.kubectl("get", "nodes", "-o", "json")...)
+		if err != nil {
+			return err
+		}
+		if offlineJSON(raw, &list, false) != nil || len(list.Items) != len(names) {
+			return fmt.Errorf("offline Kubernetes/kind node inventory mismatch")
+		}
 	}
 	seen := map[string]bool{}
 	schedulable := 0
