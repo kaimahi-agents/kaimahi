@@ -87,6 +87,9 @@ publication or deployment authority. See [machine output](machine-output.md).
 $ kmx cluster orka install
 ```
 
+This online install refuses when `KMX_CLUSTER_DESCRIPTOR` is set. For an owned
+Bridge k3s guest, use the local bundle path below.
+
 The install checks each boundary before proceeding:
 
 | phase | what it does |
@@ -109,9 +112,13 @@ authorize reinstallation over an older release.
 `kmx cluster orka install --provider - --offline-bundle DIR` uses the compiled
 source-qualification native profile, not the online v0.3.0 pin. The guest supplies
 the pinned chart, source descriptor, all OCI metadata, tools and pre-imported
-images in every selected kind node. No tools, images, chart or models are fetched,
+images in every selected kind node or in the owned Bridge k3s node's containerd
+cache. No tools, images, chart or models are fetched,
 and no Provider is created. See the [bundle input and install contract](kmx.md#native-orka-install)
 for exact cache/target checks, generated fixed values and disabled components.
+For Bridge, use the guest descriptor and kubeconfig with the explicit context
+listed in [Settings](kmx.md#settings). The same compiled-profile requirement
+applies; Bridge supplies the running cluster and pre-imported images.
 
 The compiled catalog also accepts `orka-7916cd1c-native/v1`, built from Orka
 commit `7916cd1c8c083ade6b10df6ba408f854d930190c`. Its source-packaged chart enables
@@ -147,7 +154,7 @@ A failed phase stops subsequent phases and retains effects for private inspectio
 kmx cluster up --step cluster --credential-mount copilot-v1
 ```
 
-This explicit Linux guest profile supports only a local Docker engine. It binds
+On kind, this explicit Linux guest profile supports only a local Docker engine. It binds
 `/run/bridge/credentials` into each kind node at the same path, read-only with
 private propagation. The source must already be tmpfs with `nosuid,nodev,noexec`,
 owned by root with group 65532 and mode 0750; its ancestors must be root-controlled
@@ -166,13 +173,22 @@ neither signs in nor deploys a gateway, connects a model or runs inference.
 No credential contents are read by this profile. Native guest boot and model
 integration have not been qualified by these command fixtures.
 
+On Bridge k3s, the guest supplies the `copilot-v1` mount directly. KMX verifies
+that `/run/bridge/credentials` is an existing private, writable host tmpfs with
+`nosuid,nodev,noexec` and no nested mounts; it does not bind it through Docker.
+The gateway's credential mount is read-only.
+
 ## Connect a guest model route
 
 In the owned Linux guest, `model connect` configures the existing Orka to use a
 fixed Vekil gateway for Copilot or an OpenAI/Anthropic API key. It never installs a runtime, starts a sign-in flow,
 downloads weights or runs an Agent, Task or inference request. Native macOS and
 Windows callers use their owning host integration instead; these commands run
-only in the Linux guest with local Docker and a checked kubeconfig.
+only in Linux with a checked kubeconfig: either kind with local Docker, or the
+owned Bridge k3s guest selected as described in [Settings](kmx.md#settings).
+Bridge Connect requires a single owned Ready, schedulable, non-deleting node.
+Disconnect can also run while that node is cordoned, provided it is still Ready
+and not being deleted.
 
 Connect recognizes the pinned online runtime or either restricted source-bound
 [offline profile](#native-installation-from-a-local-bundle), `7916cd1c` or `3cb1f0df`.
@@ -182,6 +198,10 @@ arm64. Mixed online/offline pins, mixed source profiles, mixed architectures and
 the oldest `59703d6e` offline profile are not accepted. Existing
 readiness, namespace and configuration checks still apply. Recognition is a
 workload observation, not renewed bundle verification or live RBAC attestation.
+
+The examples below target kind. On Bridge, use the descriptor, kubeconfig and
+matching `--context` instead of the kind and Docker selectors; the model flags
+are the same.
 
 ```bash
 KIND_CLUSTER=local-offline kmx --context kind-local-offline --container-engine docker cluster orka model connect \

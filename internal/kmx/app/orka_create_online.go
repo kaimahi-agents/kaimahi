@@ -182,7 +182,7 @@ func (a *App) guardOrkaMutationWithPresentation(ctx context.Context, opt CreateO
 	if reconcileAction != "" {
 		action = reconcileAction
 	}
-	if err := guard.CheckContext(ctx, cfg, guard.Request{Action: action, Context: a.Cfg.KubeContext, Source: a.Cfg.ContextSource, Namespaces: opt.Namespace, Confirm: a.Cfg.Confirm, Command: command, CommandShell: a.CommandShell, Presentation: presentation}, a.Err, a.Stdin); err != nil {
+	if err := guard.CheckContext(ctx, cfg, guard.Request{Bridge: a.bridgeHost, Action: action, Context: a.Cfg.KubeContext, Source: a.Cfg.ContextSource, Namespaces: opt.Namespace, Confirm: a.Cfg.Confirm, Command: command, CommandShell: a.CommandShell, Presentation: presentation}, a.Err, a.Stdin); err != nil {
 		return err
 	}
 	a.guarded = true

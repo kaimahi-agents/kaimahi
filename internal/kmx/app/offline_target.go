@@ -22,6 +22,9 @@ import (
 // The selected URI is frozen on copies; stat is locality evidence, not inode
 // containment against a concurrently replaced socket or a local proxy.
 func (a *App) offlineTarget() (*App, error) {
+	if bridgeSelected() {
+		return bridgeTarget(a)
+	}
 	engine := a.Cfg.ContainerEngine
 	if _, err := exec.LookPath(engine); err != nil {
 		return nil, fmt.Errorf("offline endpoint: %s is not on PATH", engine)
@@ -298,6 +301,9 @@ func (a *App) verifyOfflineKubeconfig(listed bool) (bool, error) {
 		return false, err
 	}
 	exists, err := offlineContextExists(cfg, a.Cfg.KubeContext)
+	if err == nil && !exists && a.bridgeHost != nil {
+		return false, errInvalidGuest
+	}
 	if err != nil || !exists {
 		return exists, err
 	}
@@ -311,6 +317,12 @@ func (a *App) verifyOfflineKubeconfig(listed bool) (bool, error) {
 	var selected offlineClusterConnection
 	if offlineJSON(raw, &selected, false) != nil || !offlineServerURL(selected.Server) {
 		return false, fmt.Errorf("offline kubeconfig: selected cluster projection is invalid")
+	}
+	if a.bridgeHost != nil {
+		if err = verifyBridgeConnection(a.bridgeHost, a.Cfg.KubeContext, cfg, selected); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
 	raw, err = a.offlineCapture("kind", "get", "kubeconfig", "--name", a.Cfg.KindCluster)
 	if err != nil {

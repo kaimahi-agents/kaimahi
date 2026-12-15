@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"slices"
-	"strings"
 )
 
 func offlineCRIImage(raw []byte, row offlineImageRow, platform offlinePlatform, ids []string) error {
@@ -30,14 +29,8 @@ func offlineCRIImage(raw []byte, row offlineImageRow, platform offlinePlatform, 
 }
 
 func (a *App) offlineInstallCache(b *offlineNodeBundle) error {
-	raw, err := a.offlineCapture("kind", "get", "clusters")
-	if err != nil {
-		return err
-	}
-	if !slices.Contains(strings.Fields(string(raw)), a.Cfg.KindCluster) {
-		return fmt.Errorf("offline install requires the existing selected kind cluster; no cluster created")
-	}
-	names, err := a.verifyOfflineClusterNodes(b)
+	access := nodeAccessFor(a)
+	names, err := access.nodes(b)
 	if err != nil {
 		return err
 	}
@@ -51,24 +44,20 @@ func (a *App) offlineInstallCache(b *offlineNodeBundle) error {
 	if err := a.offlineInstallGuard(); err != nil {
 		return err
 	}
-	raw, err = a.offlineCapture("kubectl", a.kubectl("get", "nodes", "-o", "json")...)
-	if err != nil {
-		return err
-	}
-	var list struct {
-		Items []struct {
-			Metadata struct {
-				Name              string
-				DeletionTimestamp *string
-			}
-			Spec   struct{ Unschedulable bool }
-			Status struct {
-				NodeInfo struct{ OperatingSystem, Architecture string }
-			}
+	var list installNodeList
+	if a.bridgeHost != nil {
+		list, err = verifyBridgeNode(a, bridgeSchedule)
+		if err != nil {
+			return err
 		}
-	}
-	if offlineJSON(raw, &list, false) != nil || len(list.Items) != len(names) {
-		return fmt.Errorf("offline Kubernetes/kind node inventory mismatch")
+	} else {
+		raw, err := a.offlineCapture("kubectl", a.kubectl("get", "nodes", "-o", "json")...)
+		if err != nil {
+			return err
+		}
+		if offlineJSON(raw, &list, false) != nil || len(list.Items) != len(names) {
+			return fmt.Errorf("offline Kubernetes/kind node inventory mismatch")
+		}
 	}
 	seen := map[string]bool{}
 	schedulable := 0
@@ -83,7 +72,7 @@ func (a *App) offlineInstallCache(b *offlineNodeBundle) error {
 		}
 		schedulable++
 		for _, row := range b.install.images {
-			raw, err := a.offlineCapture(a.Cfg.ContainerEngine, "exec", name, "crictl", "--runtime-endpoint", "unix:///run/containerd/containerd.sock", "--image-endpoint", "unix:///run/containerd/containerd.sock", "inspecti", "-o", "json", row.Repository+"@"+row.ManifestDigest)
+			raw, err := access.inspectImage(name, row.Repository+"@"+row.ManifestDigest)
 			if err != nil {
 				return fmt.Errorf("node %s image %s: %w", name, row.Component, err)
 			}

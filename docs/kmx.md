@@ -1579,13 +1579,13 @@ requires attachment, not visibility or trust.
 |---|---|
 | `kmx cluster quickstart` | kind + keyless Ollama + pinned Orka v0.3.0 Helm chart + the fixed tool-free native `hello-world-agent` source/full eval/publication/reviewed Deploy/placement Verify + a separate fresh answer Task; no Kagent installation or plane/governance enabled. [Getting started](getting-started.md#one-command-and-an-agent-that-answers) |
 | `kmx cluster quickstart --interactive` (`-i`) | Experimental TUI: author an Orka agent while kind, Ollama/model, and Orka start in the background; then full eval, exact publication, reviewed Deploy/placement Verify and a separate fresh answer Task. Flags for the other quickstart mode are refused before configuration loads. The retired `kmx cluster quickstart-wizard` spelling refuses and names this command. |
-| `kmx cluster up` | the runtime and no agent: cluster, ollama, model, orka. `--step` selects exactly one of those four; the three legacy steps are removed and are refused as unknown. `--step cluster --offline-bundle DIR` selects the [node-only local bundle path](#offline-cluster-bundle-unreleased), not Orka install. |
+| `kmx cluster up` | the runtime and no agent: cluster, ollama, model, orka. `--step` selects exactly one of those four; the three legacy steps are removed and are refused as unknown. `--step cluster --offline-bundle DIR` selects the [node-only local bundle path](#offline-cluster-bundle-unreleased), not Orka install. With `KMX_CLUSTER_DESCRIPTOR` set, only that form is accepted and it verifies an existing guest instead of starting a cluster. |
 | `kmx cluster aks up` / `kmx cluster aks down` | Temporary compatibility route, hidden from root help and shell completion; not a first-class KMX domain. Setup provisions AKS and installs Orka only, with optional Azure monitoring add-ons; the owner configures the model Provider. It does not deploy a model plane or capture its credentials. Teardown preserves cleanup of recorded owned resources, including historical runs. `--payload` defaults to `orka` and is the only payload (no Provider is created); the legacy payload is refused as retired, and an existing legacy lift can still be inspected and torn down. The root AKS aliases are removed; use `kmx cluster aks up` / `kmx cluster aks down`. [AKS](aks.md) |
 | `kmx cluster orka list` | live Orka Agent inventory in one namespace; table/JSON/YAML. [Inventory contract](#kmx-orka-list) |
 | `kmx cluster orka show <name>` | live Orka Agent detail and dependencies; requires `--namespace`, supports `--output table\|json` and `--tasks`. [Detail contract](#kmx-orka-show) |
 | `kmx chat <name> [message]` | interactive Orka session (`--runtime auto\|orka`, `--namespace`, default `orka-system`). Chat is always a session: an optional message is its first turn, and the one-shot Task is `kmx run`. The former `--interactive` flag is removed; Kagent chat is not restored by its create capability |
 | `kmx package status --to NAME` | GET-only namespace inventory of deployed Orka/kagent/AgentSessions Agents (AgentSessions reports last observed registration, not live availability), per-object suite/consumed-evidence provenance and current placement readiness. Separate candidate roots, readable partial results, no local-history enrichment or writes. `--workspace DIR`, `-o table\|json`; saved namespace required. [Contract](destination-status.md). |
-| `kmx cluster down` | delete the named kind cluster and all its data, including any historical database still present |
+| `kmx cluster down` | delete the named kind cluster and all its data, including any historical database still present; refuses when `KMX_CLUSTER_DESCRIPTOR` is set |
 | `kmx completion bash\|zsh\|fish` / `kmx version` | shell completion / binary, Orka pin and bundled model versions |
 
 `quickstart` reuses an **exact** live match of the Provider and Agent it would
@@ -1685,6 +1685,12 @@ The additional
 The manifest selects one of these compiled profiles; hashes and source identities
 cannot be mixed. No bundle input or environment variable can replace catalog pins.
 
+With `KMX_CLUSTER_DESCRIPTOR` set, `kmx cluster up --step cluster --offline-bundle DIR`
+validates the local node bundle and checks the existing Bridge guest's kubeconfig,
+single Ready, schedulable, non-deleting node, API readiness and CoreDNS rollout.
+Add `--credential-mount copilot-v1` to also verify the existing credential tmpfs.
+It does not create or start the cluster. Bridge owns guest lifecycle.
+
 #### Native Orka install
 
 ```bash
@@ -1694,7 +1700,8 @@ KIND_CLUSTER=local-offline KUBECONFIG=./local-kubeconfig \
 ```
 
 The guest supplies Helm as well as the cluster tools and imports all five
-application images into **every schedulable kind node**. Install never imports
+application images into **every schedulable kind node** or, on Bridge, into the
+owned k3s node's containerd cache. Install never imports
 archives, pulls images, downloads tools/charts, resolves registry references or
 configures a model/Provider, regardless of `KMX_TOOLCHAIN`. The literal provider
 `-` is required; model/model-url options remain inert with that provider.
@@ -1711,6 +1718,10 @@ loader and both dynamic worker images use child digests; image policies are
 
 The selected existing kind/node inventory and kubeconfig server, CA, TLS and
 proxy settings must agree before API reads. No export/start/create is attempted.
+On Bridge, kmx verifies the descriptor-bound kubeconfig and matches the single
+Ready, schedulable, non-deleting Linux node by name and machine ID. It uses the
+guest's k3s containerd socket, not kind or Docker. The bundle still requires a
+compiled profile and its node metadata, but no outer kind image cache check runs.
 Kubernetes node names/platforms must match, and each required image must have
 its exact repository@child digest, config ID, native platform and rootfs in that
 node's local CRI. Missing or generic import records refuse without pulling.
@@ -1718,9 +1729,11 @@ The copied Helm environment removes competing connection/auth selectors and
 remote SQL storage configuration; Helm uses Kubernetes Secret storage and the
 selected kubeconfig. Shared Runner settings and user files are unchanged.
 
-`--no-apply` verifies local artifacts, rendering, supplied tools and outer
+On kind, `--no-apply` verifies local artifacts, rendering, supplied tools and outer
 cache only: no kubeconfig/API/node execution, consent, ownership checks or
-writes. It reports target cache, ownership and readiness as unchecked.
+writes. On Bridge, it checks local guest identity and renders without contacting
+the cluster or checking either image cache. Both report target cache, ownership
+and readiness as unchecked.
 `--dry-run` performs full target/cache/ownership checks and only the existing
 non-forcing CRD server-side dry run; no Helm install/dry run, Established wait,
 rollouts or result-reader reconciliation. The flags are mutually exclusive.
@@ -1934,6 +1947,7 @@ are bounded and terminal-sanitized while JSON retains the existing shape.
 |---|---|
 | `--context`, `KUBE_CTX`, `kmx cluster context use` | explicit invocation, environment or remembered target; kmx does not follow changing kubectl current-context |
 | `KIND_CLUSTER` | kind container cluster name, default `kaimahi-p1`; pick your own for isolated work |
+| `KMX_CLUSTER_DESCRIPTOR` | Bridge-owned Linux k3s guest selector: `/var/lib/bridge/cluster.json`, with `KUBECONFIG=/var/lib/bridge/kubeconfig` and explicit `--context` matching the descriptor. Used for offline cluster verification, native Orka bundle install and [guest model Connect/Disconnect](orka.md#connect-a-guest-model-route). Online Orka install refuses; unset the selector for kind. |
 | `--container-engine`, `CONTAINER_ENGINE` | `docker` (default) or `podman`; the flag overrides the environment; keep consistent for every operation on a cluster |
 | `MODEL` | model the runtime pulls and resolves, default `qwen2.5:3b` |
 | `KAIMAHI_CONFIRM` | explicit named-target consent, not a universal yes |
@@ -1956,6 +1970,9 @@ Mutations print context, who chose it, server and namespaces on stderr. Local
 kind requires both a kind-shaped name and loopback server; remote mutations
 require typed confirmation or `KAIMAHI_CONFIRM=<context>`. Non-interactive runs
 without consent refuse. Read-only reports do not prompt.
+For the supported Bridge guest operations, the local target is bound to the
+private ownership record and kubeconfig for `https://127.0.0.1:6443` with the
+guest's embedded k3s CA. A mismatch refuses rather than falling back to kind.
 
 Generated retries and follow-up commands preserve the executable used to launch
 the operation. For example, `./bin/kmx cluster aks up ...` produces a

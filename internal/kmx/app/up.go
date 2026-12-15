@@ -34,6 +34,9 @@ var UpDefaultSteps = []string{"cluster", "ollama", "model", "orka"}
 // Orka phases. RUNTIME ONLY: `kmx cluster up` does not deploy an agent or a
 // model plane. Agents use native Orka Providers directly.
 func (a *App) Up(step string) error {
+	if bridgeSelected() {
+		return errInvalidGuest
+	}
 	started := a.timeNow()
 	steps := UpDefaultSteps
 	if step != "" {

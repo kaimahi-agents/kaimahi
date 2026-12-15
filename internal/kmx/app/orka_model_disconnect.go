@@ -34,7 +34,7 @@ func (a *App) DisconnectOrkaModel(opt OrkaModelDisconnectOptions) (result OrkaMo
 	if a == nil || a.Cfg == nil || a.Run == nil || a.Cfg.KubeContext == "" || !modelUUID(opt.OperationID) || !modelUUID(opt.Connection) || opt.Namespace != OrkaNamespace || !modelResourceName(opt.Provider) {
 		return result, modelFailure("invalid_arguments", nil)
 	}
-	if runtime.GOOS != "linux" || a.Cfg.ContainerEngine != "docker" {
+	if runtime.GOOS != "linux" || !bridgeSelected() && a.Cfg.ContainerEngine != "docker" {
 		return result, modelFailure("unsupported", nil)
 	}
 	bounded, cancel := a.waitContext(a.operationContext(), "orka-model-operation", 2*time.Minute)
@@ -49,6 +49,11 @@ func (a *App) DisconnectOrkaModel(opt OrkaModelDisconnectOptions) (result OrkaMo
 	ctx := a.operationContext()
 	if _, err = a.verifyOfflineKubeconfig(true); err != nil {
 		return result, modelFailure("permission_denied", err)
+	}
+	if a.bridgeHost != nil {
+		if _, err = verifyBridgeNode(a, bridgeDisconnect); err != nil {
+			return result, modelFailure("permission_denied", err)
+		}
 	}
 	target, err := a.modelTarget(ctx, false)
 	if err != nil {
