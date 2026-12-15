@@ -1,0 +1,316 @@
+{
+  "profile": "orka-3cb1f0df-local-single-node-prebound/v1",
+  "capabilities": [
+    "cluster",
+    "install"
+  ],
+  "orka": {
+    "mode": "source",
+    "identity": "3cb1f0df36705af9ff81cb8b4e8a0f8d36ee6eea"
+  },
+  "node": {
+    "repository": "kindest/node",
+    "indexDigest": "sha256:4613778f3cfcd10e615029370f5786704559103cf27bef934597ba562b269661",
+    "platforms": {
+      "amd64": {
+        "manifestDigest": "sha256:986401fce0e567a9860075ba9df8c8459bd99a35f79024d8a682773fb40f0753",
+        "configDigest": "sha256:a9f00b2666c3e111d51e6cab9b122e2c96cc539f22ffbf0612169bfafdb9818b"
+      },
+      "arm64": {
+        "manifestDigest": "sha256:cf1d8a817f85226f8b256fca15fb0eebcb82ebc8598f496b9f9290f6cffb4688",
+        "configDigest": "sha256:b200139c59c438b5ab199e7b0886c95583cfb1a2508de05dd77a25930d99d13f"
+      }
+    }
+  },
+  "install": {
+    "chart": {
+      "sha256": "0c6052416e90b9c6df1427a3249097169123982bc5402cf19256bef31d595a9d",
+      "version": "0.0.0-dev",
+      "appVersion": "v0.0.0-dev",
+      "source": {
+        "commit": "3cb1f0df36705af9ff81cb8b4e8a0f8d36ee6eea",
+        "directory": "cmd/build/helmify/static",
+        "gitTree": "d47a4d035a023f940ff893ba42001fc0bb45d02e",
+        "localPatchSha256": "86c28b2fa0c86a102daf30d87f88171d9751bd712052adbb1de5dba948dcbc01"
+      }
+    },
+    "artifacts": {
+      "sha256": "46dd9811f1bd5d8ed512d5d39e4c0cabc3e5ba71e756701410d45e8f7f168ba1",
+      "kind": "images.json"
+    },
+    "images": {
+      "controller": {
+        "repository": "ghcr.io/orka-agents/orka",
+        "indexDigest": "sha256:9dd0c53628c43a558d3cbb35f4bf41c0c09cb10cb24b727e4a71da984d2bbbd8",
+        "platforms": {
+          "arm64": {
+            "configDigest": "sha256:745076ea4d50ee841df7b530840b3f304adb673ba7dc3d035f00a326122370ca",
+            "manifestDigest": "sha256:1865a4ae8d1c2481ec5fb63546169974484f6992afb625724797c68221e7d8fa"
+          },
+          "amd64": {
+            "configDigest": "sha256:e4fb87e00392e75e9961ae435942b2b51dc086bb98ea4c1ba2a15187927b9777",
+            "manifestDigest": "sha256:cf4b71c83b00d7c4ad8262f8f90533015dcd209ffefef2a836c27ccc29046d92"
+          }
+        }
+      },
+      "ai-worker": {
+        "repository": "ghcr.io/orka-agents/orka/ai-worker",
+        "indexDigest": "sha256:f19061c7ba4565787a62475406937088f7dd301537d42511ed28957b9ff7937d",
+        "platforms": {
+          "arm64": {
+            "configDigest": "sha256:cc8057b11e220b05182076bd186c0228f570fb76eecac4d3280da12c1ace3a72",
+            "manifestDigest": "sha256:75f782369e99653b73878da302c33a955c51397ed39fbc906e880203ee2b27d9"
+          },
+          "amd64": {
+            "configDigest": "sha256:f7ffe9dff49b0e25f42c71dbe111e70f38f1337f4204d057f7f09b36fe7bcb7e",
+            "manifestDigest": "sha256:eede72bd2cd15b5f43f89288147d6715139b714b02d439da79f7dbeb8f0d5571"
+          }
+        }
+      },
+      "general-worker": {
+        "repository": "ghcr.io/orka-agents/orka/general-worker",
+        "indexDigest": "sha256:22fd078936b5f1d884685db91252b3999519e6fbbb769c7a3ebb867f2e59ddf9",
+        "platforms": {
+          "arm64": {
+            "configDigest": "sha256:a52603c1cd068608457db303dbed646398cdd54c2f177fcc2392d04e817275e8",
+            "manifestDigest": "sha256:5f16f571326ba1ca0da00260d0347a59f3fbe01919434582499aafb6ee3711d9"
+          },
+          "amd64": {
+            "configDigest": "sha256:80e2271271a3de6ba9844a39ad10e2c3557782cfb532c309179466beca8651ba",
+            "manifestDigest": "sha256:a437e999b5c857e4da145b273773d067d73849213c6671ad8dd0d1d74551633a"
+          }
+        }
+      },
+      "publisher": {
+        "repository": "ghcr.io/orka-agents/orka/workspace-publisher",
+        "indexDigest": "sha256:311788fc7f1db304c34d95880d0977d13a8024e2750cf1c2d1efbe71f2d8e42c",
+        "platforms": {
+          "arm64": {
+            "configDigest": "sha256:7e59199691981d11025e3769ee105f0d955ba15223ffe03cb1a9fb94704f4fe7",
+            "manifestDigest": "sha256:ec9b6c0562651c5aa1ba2e24b86f7dd36faf5d5e4ae4b4671c2132ed479b5be0"
+          },
+          "amd64": {
+            "configDigest": "sha256:f4e64924e20db7d4eaa7a2a5a63f133562ba6eee88cb3af474461a23319a113a",
+            "manifestDigest": "sha256:8b05afb4e06b86b01b276788bb4c089053fd5dd7a384df6ab00baa822b3023d4"
+          }
+        }
+      },
+      "session-loader": {
+        "repository": "docker.io/library/busybox",
+        "indexDigest": "sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e",
+        "platforms": {
+          "amd64": {
+            "manifestDigest": "sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4",
+            "configDigest": "sha256:30ecbe1509090b38ef3260f3609d64d8261230464eaa4d235901db496e9647fb"
+          },
+          "arm64": {
+            "manifestDigest": "sha256:d82c2ab94640ded77cf76514ce6a84870761105058a4a9e51b05a8a79be97a6c",
+            "configDigest": "sha256:ad4f11f7c85f87c0a6d6c0fe492ad53f9cdcff6e8c88b881360c70eff701c67b"
+          }
+        }
+      }
+    },
+    "values": {
+      "arm64": {
+        "labels": {
+          "kmx.kaimahi.dev/installed": "true"
+        },
+        "fullnameOverride": "orka-api",
+        "controller": {
+          "mode": "harness-v2",
+          "image": {
+            "repository": "ghcr.io/orka-agents/orka",
+            "digest": "sha256:1865a4ae8d1c2481ec5fb63546169974484f6992afb625724797c68221e7d8fa",
+            "tag": "",
+            "pullPolicy": "IfNotPresent"
+          },
+          "gateway": {
+            "crdsReadyOverride": true
+          },
+          "acpRuntime": {
+            "codexImage": "",
+            "claudeImage": "",
+            "copilotImage": "",
+            "opencodeImage": "",
+            "toolboxes": {
+              "enabled": false
+            }
+          },
+          "executionWorkspace": {
+            "dispatchEnabled": false
+          },
+          "substrate": {
+            "mcpToolsEnabled": false
+          },
+          "connectors": {
+            "enabled": false
+          },
+          "dashboard": {
+            "enabled": false
+          },
+          "agentHosts": {
+            "enabled": false,
+            "github": {
+              "enabled": false
+            }
+          }
+        },
+        "workers": {
+          "ai": {
+            "image": {
+              "repository": "ghcr.io/orka-agents/orka/ai-worker",
+              "digest": "sha256:75f782369e99653b73878da302c33a955c51397ed39fbc906e880203ee2b27d9",
+              "tag": "",
+              "pullPolicy": "IfNotPresent"
+            },
+            "rbacProfile": "restricted"
+          },
+          "general": {
+            "image": {
+              "repository": "ghcr.io/orka-agents/orka/general-worker",
+              "digest": "sha256:5f16f571326ba1ca0da00260d0347a59f3fbe01919434582499aafb6ee3711d9",
+              "tag": ""
+            }
+          },
+          "sessionLoader": {
+            "image": {
+              "repository": "docker.io/library/busybox",
+              "digest": "sha256:d82c2ab94640ded77cf76514ce6a84870761105058a4a9e51b05a8a79be97a6c",
+              "tag": ""
+            }
+          }
+        },
+        "publisher": {
+          "enabled": true,
+          "image": {
+            "repository": "ghcr.io/orka-agents/orka/workspace-publisher",
+            "digest": "sha256:ec9b6c0562651c5aa1ba2e24b86f7dd36faf5d5e4ae4b4671c2132ed479b5be0",
+            "tag": "",
+            "pullPolicy": "IfNotPresent"
+          },
+          "persistence": {
+            "volumeName": "orka-publisher-local"
+          }
+        },
+        "store": {
+          "persistence": {
+            "enabled": true,
+            "volumeName": "orka-store-local"
+          }
+        },
+        "scmEgressProxy": {
+          "enabled": true
+        },
+        "providerProxy": {
+          "enabled": false
+        },
+        "ingress": {
+          "enabled": false
+        },
+        "singleNode": {
+          "enabled": true
+        }
+      },
+      "amd64": {
+        "labels": {
+          "kmx.kaimahi.dev/installed": "true"
+        },
+        "fullnameOverride": "orka-api",
+        "controller": {
+          "mode": "harness-v2",
+          "image": {
+            "repository": "ghcr.io/orka-agents/orka",
+            "digest": "sha256:cf4b71c83b00d7c4ad8262f8f90533015dcd209ffefef2a836c27ccc29046d92",
+            "tag": "",
+            "pullPolicy": "IfNotPresent"
+          },
+          "gateway": {
+            "crdsReadyOverride": true
+          },
+          "acpRuntime": {
+            "codexImage": "",
+            "claudeImage": "",
+            "copilotImage": "",
+            "opencodeImage": "",
+            "toolboxes": {
+              "enabled": false
+            }
+          },
+          "executionWorkspace": {
+            "dispatchEnabled": false
+          },
+          "substrate": {
+            "mcpToolsEnabled": false
+          },
+          "connectors": {
+            "enabled": false
+          },
+          "dashboard": {
+            "enabled": false
+          },
+          "agentHosts": {
+            "enabled": false,
+            "github": {
+              "enabled": false
+            }
+          }
+        },
+        "workers": {
+          "ai": {
+            "image": {
+              "repository": "ghcr.io/orka-agents/orka/ai-worker",
+              "digest": "sha256:eede72bd2cd15b5f43f89288147d6715139b714b02d439da79f7dbeb8f0d5571",
+              "tag": "",
+              "pullPolicy": "IfNotPresent"
+            },
+            "rbacProfile": "restricted"
+          },
+          "general": {
+            "image": {
+              "repository": "ghcr.io/orka-agents/orka/general-worker",
+              "digest": "sha256:a437e999b5c857e4da145b273773d067d73849213c6671ad8dd0d1d74551633a",
+              "tag": ""
+            }
+          },
+          "sessionLoader": {
+            "image": {
+              "repository": "docker.io/library/busybox",
+              "digest": "sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4",
+              "tag": ""
+            }
+          }
+        },
+        "publisher": {
+          "enabled": true,
+          "image": {
+            "repository": "ghcr.io/orka-agents/orka/workspace-publisher",
+            "digest": "sha256:8b05afb4e06b86b01b276788bb4c089053fd5dd7a384df6ab00baa822b3023d4",
+            "tag": "",
+            "pullPolicy": "IfNotPresent"
+          },
+          "persistence": {
+            "volumeName": "orka-publisher-local"
+          }
+        },
+        "store": {
+          "persistence": {
+            "enabled": true,
+            "volumeName": "orka-store-local"
+          }
+        },
+        "scmEgressProxy": {
+          "enabled": true
+        },
+        "providerProxy": {
+          "enabled": false
+        },
+        "ingress": {
+          "enabled": false
+        },
+        "singleNode": {
+          "enabled": true
+        }
+      }
+    }
+  }
+}

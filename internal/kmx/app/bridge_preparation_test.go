@@ -1,9 +1,12 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 func TestBridgeNodeRejectsOrdinaryHosts(t *testing.T) {
@@ -40,4 +43,39 @@ func TestBridgeCacheInspectFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func TestBridgeObservation(t *testing.T) {
+	known := map[string]string{"a": "first", "b": "second"}
+	for _, raw := range []string{"a first live True", "a first live True\nb replaced live True", "a first live True\nb second deleting True", "a first live True\nb second live True\na first live True", "a first live True\nb second live True False", ""} {
+		if ready, err := checkBridgeSet(known, []byte(raw)); err == nil || ready {
+			t.Errorf("invalid observation accepted %q", raw)
+		}
+	}
+	for _, status := range []string{"", "False", "Unknown", "True"} {
+		ready, err := checkBridgeSet(known, []byte("extra other live True\na first live True\nb second live "+status))
+		if err != nil || ready != (status == "True") {
+			t.Fatal("unexpected establishment result")
+		}
+	}
+}
+
+func TestBridgeObservationTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		parent, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		start := time.Now()
+		err := waitForBridgeSet(parent, map[string]string{"a": "first"}, func(ctx context.Context) ([]byte, error) {
+			select {
+			case <-ctx.Done():
+				return nil, errors.New("inspection interrupted")
+			case <-time.After(121 * time.Second):
+				t.Fatal("in-flight inspection survived the wait deadline")
+				return nil, nil
+			}
+		})
+		if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != 120*time.Second || parent.Err() != nil {
+			t.Fatalf("wait error %v after %v, parent error %v", err, time.Since(start), parent.Err())
+		}
+	})
 }
