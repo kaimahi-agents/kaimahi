@@ -36,6 +36,8 @@ func upSelection(opt app.UpOptions) provisioningSelection {
 	if opt.Step != "" {
 		stages = nil
 		switch opt.Step {
+		case app.BridgeNodeStep:
+			stages = []string{"cluster"}
 		case "cluster", "ollama", "model", "orka":
 			stages = []string{opt.Step}
 		}
@@ -90,7 +92,7 @@ func (m *machineOutput) endPreflight(status string) error {
 	}
 	return err
 }
-func (m *machineOutput) markEffect(stage, status string) {
+func (m *machineOutput) markEffect(stage, status string, readOnly bool) {
 	index := -1
 	for i := range m.setup.effects {
 		if m.setup.effects[i].Stage == stage {
@@ -105,7 +107,7 @@ func (m *machineOutput) markEffect(stage, status string) {
 	e := &m.setup.effects[index]
 	if status == "active" {
 		e.Attempt = "started"
-		if m.setup.mode == "apply" && stage != "installer" &&
+		if !readOnly && m.setup.mode == "apply" && stage != "installer" &&
 			(!strings.HasPrefix(m.operation, "cluster.orka.model.") || (stage != "model" && stage != "finalize")) {
 			e.Mutation = "possible"
 		}
@@ -130,7 +132,7 @@ func (m *machineOutput) observe(label, status string, cause error) {
 		return
 	}
 	m.setup.stage = stage
-	m.markEffect(stage, status)
+	m.markEffect(stage, status, m.operation == "cluster.up" && label == app.BridgeVerificationPhase)
 	if status != "active" && (m.ctx.Err() != nil || errors.Is(cause, context.Canceled)) {
 		status = "cancelled"
 	}
@@ -267,11 +269,11 @@ func bindProvisioningOutput(cmd *cobra.Command, state *commandState, operation s
 			}
 			s := selection()
 			if s.coarse {
-				m.markEffect("runtime", "active")
+				m.markEffect(s.stages[0], "active", false)
 			}
 			err = handler(a)
 			if s.coarse && err == nil && m.ctx.Err() == nil {
-				m.markEffect("runtime", "done")
+				m.markEffect(s.stages[0], "done", false)
 			}
 			return err
 		}

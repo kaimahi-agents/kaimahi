@@ -204,8 +204,14 @@ func validateBridgeNode(host bridgeNodeIdentity, list installNodeList, operation
 	return nil
 }
 
+const (
+	BridgeNodeStep          = "bridge-node"
+	BridgeVerificationPhase = "Verify Bridge cluster readiness"
+)
+
 func bridgeUp(a *App, opt UpOptions) error {
-	if opt.Step != "cluster" || strings.TrimSpace(opt.OfflineBundle) == "" || opt.CredentialMount != "" && opt.CredentialMount != "copilot-v1" {
+	prepare := opt.Step == BridgeNodeStep
+	if (!prepare && opt.Step != "cluster") || strings.TrimSpace(opt.OfflineBundle) == "" || opt.CredentialMount != "" && opt.CredentialMount != "copilot-v1" {
 		return errInvalidGuest
 	}
 	local, err := bridgeTarget(a)
@@ -220,7 +226,15 @@ func bridgeUp(a *App, opt UpOptions) error {
 	if err != nil {
 		return err
 	}
-	if _, err = loadOfflineNodeBundle(opt.OfflineBundle, identity); err != nil {
+	if prepare {
+		bundle, err := loadOfflineInstallBundle(opt.OfflineBundle, identity)
+		if err != nil {
+			return err
+		}
+		if bundle.install == nil || !bundle.install.singleNode {
+			return errInvalidGuest
+		}
+	} else if _, err = loadOfflineNodeBundle(opt.OfflineBundle, identity); err != nil {
 		return err
 	}
 	if _, err = local.verifyOfflineKubeconfig(true); err != nil {
@@ -234,13 +248,22 @@ func bridgeUp(a *App, opt UpOptions) error {
 	if _, err = verifyBridgeNode(local, bridgeSchedule); err != nil {
 		return err
 	}
-	ready, err := local.offlineCapture("kubectl", local.kubectl("get", "--raw=/readyz")...)
-	if err != nil {
+	return verifyBridgeServices(local, prepare)
+}
+
+func verifyBridgeServices(local *App, prepare bool) error {
+	return local.runPhase(phase{current: 1, total: 1, name: BridgeVerificationPhase}, func() error {
+		ready, err := local.offlineCapture("kubectl", local.kubectl("get", "--raw=/readyz")...)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(string(ready)) != "ok" {
+			return errInvalidGuest
+		}
+		if prepare {
+			return local.operationContext().Err()
+		}
+		_, err = local.offlineCapture("kubectl", local.kubectl("-n", "kube-system", "rollout", "status", "deployment/coredns", "--timeout=120s")...)
 		return err
-	}
-	if strings.TrimSpace(string(ready)) != "ok" {
-		return errInvalidGuest
-	}
-	_, err = local.offlineCapture("kubectl", local.kubectl("-n", "kube-system", "rollout", "status", "deployment/coredns", "--timeout=120s")...)
-	return err
+	})
 }

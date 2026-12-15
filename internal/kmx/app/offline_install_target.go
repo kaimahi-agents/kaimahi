@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"slices"
+	"sync"
 )
 
 func offlineCRIImage(raw []byte, row offlineImageRow, platform offlinePlatform, ids []string) error {
@@ -71,7 +72,7 @@ func (a *App) offlineInstallCache(b *offlineNodeBundle) error {
 			continue
 		}
 		schedulable++
-		for _, row := range b.install.images {
+		check := func(row offlineImageRow) error {
 			raw, err := access.inspectImage(name, row.Repository+"@"+row.ManifestDigest)
 			if err != nil {
 				return fmt.Errorf("node %s image %s: %w", name, row.Component, err)
@@ -79,10 +80,41 @@ func (a *App) offlineInstallCache(b *offlineNodeBundle) error {
 			if err := offlineCRIImage(raw, row, b.platform, b.install.diffIDs[row.Component]); err != nil {
 				return fmt.Errorf("node %s: %w", name, err)
 			}
+			return nil
+		}
+		if err := inspectInOrder(b.install.images, a.bridgeHost != nil && b.install.singleNode, check); err != nil {
+			return err
 		}
 	}
 	if schedulable == 0 {
 		return fmt.Errorf("offline install has no schedulable node")
+	}
+	return nil
+}
+
+func inspectInOrder[T any](images []T, parallel bool, inspect func(T) error) error {
+	if !parallel {
+		for _, row := range images {
+			if err := inspect(row); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	errs := make([]error, len(images))
+	var wg sync.WaitGroup
+	for i, row := range images {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs[i] = inspect(row)
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }

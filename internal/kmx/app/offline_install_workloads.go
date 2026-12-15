@@ -58,10 +58,13 @@ func (a *App) verifyOfflineWorkloads(b *offlineInstallBundle, rollout bool) erro
 			names = append(names, name)
 		}
 		slices.Sort(names)
-		for _, name := range names {
+		if err := inspectInOrder(names, a.bridgeHost != nil && b.singleNode, func(name string) error {
 			if _, err := a.offlineCapture("kubectl", a.kubectl("-n", OrkaNamespace, "rollout", "status", "deployment/"+name, "--timeout=180s")...); err != nil {
 				return fmt.Errorf("offline workload rollout failed; installed effects retained: %w", err)
 			}
+			return nil
+		}); err != nil {
+			return err
 		}
 	}
 	raw, err := a.offlineCapture("kubectl", a.kubectl("-n", OrkaNamespace, "get", "deploy", "-o", "json")...)

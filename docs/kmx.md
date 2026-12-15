@@ -1579,7 +1579,7 @@ requires attachment, not visibility or trust.
 |---|---|
 | `kmx cluster quickstart` | kind + keyless Ollama + pinned Orka v0.3.0 Helm chart + the fixed tool-free native `hello-world-agent` source/full eval/publication/reviewed Deploy/placement Verify + a separate fresh answer Task; no Kagent installation or plane/governance enabled. [Getting started](getting-started.md#one-command-and-an-agent-that-answers) |
 | `kmx cluster quickstart --interactive` (`-i`) | Experimental TUI: author an Orka agent while kind, Ollama/model, and Orka start in the background; then full eval, exact publication, reviewed Deploy/placement Verify and a separate fresh answer Task. Flags for the other quickstart mode are refused before configuration loads. The retired `kmx cluster quickstart-wizard` spelling refuses and names this command. |
-| `kmx cluster up` | the runtime and no agent: cluster, ollama, model, orka. `--step` selects exactly one of those four; the three legacy steps are removed and are refused as unknown. `--step cluster --offline-bundle DIR` selects the [node-only local bundle path](#offline-cluster-bundle-unreleased), not Orka install. |
+| `kmx cluster up` | the runtime and no agent: cluster, ollama, model, orka. `--step` selects exactly one of those four for interactive use. The three legacy steps are removed and are refused as unknown. `--step cluster --offline-bundle DIR` selects the [node-only local bundle path](#offline-cluster-bundle-unreleased), not Orka install. |
 | `kmx cluster aks up` / `kmx cluster aks down` | Temporary compatibility route, hidden from root help and shell completion; not a first-class KMX domain. Setup provisions AKS and installs Orka only, with optional Azure monitoring add-ons; the owner configures the model Provider. It does not deploy a model plane or capture its credentials. Teardown preserves cleanup of recorded owned resources, including historical runs. `--payload` defaults to `orka` and is the only payload (no Provider is created); the legacy payload is refused as retired, and an existing legacy lift can still be inspected and torn down. The root AKS aliases are removed; use `kmx cluster aks up` / `kmx cluster aks down`. [AKS](aks.md) |
 | `kmx cluster orka list` | live Orka Agent inventory in one namespace; table/JSON/YAML. [Inventory contract](#kmx-orka-list) |
 | `kmx cluster orka show <name>` | live Orka Agent detail and dependencies; requires `--namespace`, supports `--output table\|json` and `--tasks`. [Detail contract](#kmx-orka-show) |
@@ -1599,6 +1599,11 @@ a cluster require an explicit owner decision, not a silent switch to direct
 access.
 
 ### Offline cluster bundle (unreleased)
+
+Bridge reserves the internal step `bridge-node` for an owned Linux guest with
+a pinned offline bundle and a matching single-node profile. It checks the
+node before DNS rollout completes. Bridge still verifies DNS before declaring
+the guest ready. Ordinary kind clusters use the existing public steps.
 
 `kmx cluster up --step cluster --offline-bundle DIR` creates or reuses only the
 selected kind cluster from a locally cached, pinned node image. Other steps,

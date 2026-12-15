@@ -132,6 +132,7 @@ func TestProvisioningModesAndEffects(t *testing.T) {
 	}{
 		{"up", upSelection(app.UpOptions{}), 4, "apply"},
 		{"step", upSelection(app.UpOptions{Step: "model"}), 1, "apply"},
+		{"bridge-node", upSelection(app.UpOptions{Step: app.BridgeNodeStep, OfflineBundle: "bundle"}), 1, "apply"},
 		{"offline-up", upSelection(app.UpOptions{Step: "cluster", OfflineBundle: "bundle"}), 1, "apply"},
 		{"install", installSelection(app.OrkaOptions{}), 4, "apply"},
 		{"no-provider", installSelection(app.OrkaOptions{Provider: "-"}), 3, "apply"},
@@ -148,8 +149,8 @@ func TestProvisioningModesAndEffects(t *testing.T) {
 			m.beginPreflight()
 			m.endPreflight("done")
 			if tc.sel.coarse {
-				m.markEffect("runtime", "active")
-				m.markEffect("runtime", "done")
+				m.markEffect(tc.sel.stages[0], "active", false)
+				m.markEffect(tc.sel.stages[0], "done", false)
 			}
 			if err := m.finishSetup(nil); err != nil {
 				t.Fatal(err)
@@ -165,7 +166,7 @@ func TestProvisioningModesAndEffects(t *testing.T) {
 				if tc.mode != "apply" {
 					want = "none"
 				}
-				if e["attempt"] != "completed" || e["mutation"] != want {
+				if e["stage"] != tc.sel.stages[0] || e["attempt"] != "completed" || e["mutation"] != want {
 					t.Fatal(e)
 				}
 			}
@@ -306,4 +307,42 @@ func checkProvisioningConsent(a *app.App, raw []byte, consent bool) error {
 		confirm = "remote"
 	}
 	return guard.CheckContext(a.Run.Context, cfg, guard.Request{Context: "remote", Source: config.SourceFlag, Confirm: confirm}, a.Err, a.Stdin)
+}
+
+func TestProvisioningBridgeVerification(t *testing.T) {
+	for _, step := range []string{"cluster", app.BridgeNodeStep} {
+		for _, status := range []string{"done", "failed"} {
+			t.Run(step+"-"+status, func(t *testing.T) {
+				var out bytes.Buffer
+				m := newProvisioningOutput(&out, "cluster.up", t.Context())
+				defer m.stop()
+				sel := upSelection(app.UpOptions{Step: step, OfflineBundle: "bundle"})
+				if sel.coarse {
+					t.Fatal("verification must report actual progress")
+				}
+				m.selectSetup(sel)
+				m.beginPreflight()
+				m.endPreflight("done")
+				m.observe(app.BridgeVerificationPhase, "active", nil)
+				attempt, exit := "completed", 0
+				var cause error
+				if status == "failed" {
+					attempt, exit = "started", 1
+					cause = errors.New("verification failed")
+				}
+				m.observe(app.BridgeVerificationPhase, status, cause)
+				if err := m.finishSetup(cause); (err != nil) != (cause != nil) {
+					t.Fatal("incorrect verification outcome", err)
+				}
+				effects := setupResultRecord(t, out.Bytes(), exit)["effects"].([]any)
+				if len(effects) != 1 {
+					t.Fatal(effects)
+				}
+				e := effects[0].(map[string]any)
+				if e["stage"] != "cluster" || e["attempt"] != attempt || e["mutation"] != "none" {
+					t.Fatal(e)
+				}
+			})
+		}
+	}
 }
