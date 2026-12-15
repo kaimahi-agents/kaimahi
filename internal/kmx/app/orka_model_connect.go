@@ -171,7 +171,7 @@ func (a *App) ConnectOrkaModel(opt OrkaModelConnectOptions) (result OrkaModelRes
 		return result, modelFailure("permission_denied", err)
 	}
 	if a.bridgeHost != nil {
-		if _, err = verifyBridgeNode(a); err != nil {
+		if _, err = verifyBridgeNode(a, bridgeSchedule); err != nil {
 			return result, modelFailure("permission_denied", err)
 		}
 	}

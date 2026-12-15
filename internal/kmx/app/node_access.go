@@ -138,7 +138,14 @@ func verifyBridgeConnection(host bridgeConnectionIdentity, selected string, cfg 
 	return nil
 }
 
-func verifyBridgeNode(a *App) (installNodeList, error) {
+type bridgeNodeOperation uint8
+
+const (
+	bridgeSchedule bridgeNodeOperation = iota
+	bridgeDisconnect
+)
+
+func verifyBridgeNode(a *App, operation bridgeNodeOperation) (installNodeList, error) {
 	var list installNodeList
 	raw, err := a.offlineCapture("kubectl", a.kubectl("get", "--raw=/api/v1/nodes?limit=2")...)
 	if err != nil {
@@ -147,7 +154,7 @@ func verifyBridgeNode(a *App) (installNodeList, error) {
 	if offlineJSON(raw, &list, false) != nil {
 		return list, errInvalidGuest
 	}
-	return list, validateBridgeNode(a.bridgeHost, list)
+	return list, validateBridgeNode(a.bridgeHost, list, operation)
 }
 
 type installNodeList struct {
@@ -170,7 +177,7 @@ type bridgeNodeIdentity interface {
 	MatchesNode(name, machine string) bool
 }
 
-func validateBridgeNode(host bridgeNodeIdentity, list installNodeList) error {
+func validateBridgeNode(host bridgeNodeIdentity, list installNodeList, operation bridgeNodeOperation) error {
 	if list.APIVersion != "v1" || list.Kind != "NodeList" || list.Metadata.Continue != "" || len(list.Items) != 1 {
 		return errInvalidGuest
 	}
@@ -179,7 +186,7 @@ func validateBridgeNode(host bridgeNodeIdentity, list installNodeList) error {
 	if !host.MatchesNode(n.Metadata.Name, info.MachineID) || n.Metadata.UID == "" || n.Metadata.DeletionTimestamp != nil || info.OperatingSystem != "linux" || info.Architecture != runtime.GOARCH {
 		return errInvalidGuest
 	}
-	if n.Spec.Unschedulable {
+	if n.Spec.Unschedulable && operation != bridgeDisconnect {
 		return errInvalidGuest
 	}
 	ready := 0
@@ -224,7 +231,7 @@ func bridgeUp(a *App, opt UpOptions) error {
 			return err
 		}
 	}
-	if _, err = verifyBridgeNode(local); err != nil {
+	if _, err = verifyBridgeNode(local, bridgeSchedule); err != nil {
 		return err
 	}
 	ready, err := local.offlineCapture("kubectl", local.kubectl("get", "--raw=/readyz")...)

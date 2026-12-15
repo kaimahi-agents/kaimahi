@@ -20,19 +20,27 @@ func (testBridgeIdentity) MatchesNode(name, machine string) bool {
 func TestBridgeInventory(t *testing.T) {
 	row := `{"metadata":{"name":"bridge-test","uid":"one"},"status":{"nodeInfo":{"machineID":"owned","operatingSystem":"linux","architecture":"` + runtime.GOARCH + `"},"conditions":[{"type":"Ready","status":"True"}]}}`
 	raw := `{"kind":"NodeList","apiVersion":"v1","items":[` + row + `]}`
-	check := func(raw string) error {
+	check := func(raw string, operation bridgeNodeOperation) error {
 		var list installNodeList
 		if err := offlineJSON([]byte(raw), &list, false); err != nil {
 			return err
 		}
-		return validateBridgeNode(testBridgeIdentity{}, list)
+		return validateBridgeNode(testBridgeIdentity{}, list, operation)
 	}
-	cordoned := strings.ReplaceAll(raw, `"status":{`, `"spec":{"unschedulable":true},"status":{`)
-	if check(cordoned) == nil {
-		t.Fatal("cordoned node allowed")
+	cordon := func(view string) string {
+		return strings.ReplaceAll(view, `"status":{`, `"spec":{"unschedulable":true},"status":{`)
 	}
-	if err := check(raw); err != nil {
-		t.Fatal(err)
+	cordoned := cordon(raw)
+	if check(cordoned, bridgeSchedule) == nil {
+		t.Fatal("cordoned node allowed for scheduling")
+	}
+	if err := check(cordoned, bridgeDisconnect); err != nil {
+		t.Fatalf("cordon blocked cleanup on an owned Ready node: %v", err)
+	}
+	for _, operation := range []bridgeNodeOperation{bridgeSchedule, bridgeDisconnect} {
+		if err := check(raw, operation); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for name, pair := range map[string][2]string{
 		"node":            {"bridge-test", "renamed"},
@@ -48,8 +56,13 @@ func TestBridgeInventory(t *testing.T) {
 		"truncated":       {`"items"`, `"metadata":{"continue":"more"},"items"`},
 	} {
 		modified := strings.Replace(raw, pair[0], pair[1], 1)
-		if check(modified) == nil {
-			t.Errorf("accepted %s", name)
+		for _, operation := range []bridgeNodeOperation{bridgeSchedule, bridgeDisconnect} {
+			if check(modified, operation) == nil {
+				t.Errorf("accepted %s for operation %d", name, operation)
+			}
+		}
+		if check(cordon(modified), bridgeDisconnect) == nil {
+			t.Errorf("accepted %s during cordoned cleanup", name)
 		}
 	}
 }

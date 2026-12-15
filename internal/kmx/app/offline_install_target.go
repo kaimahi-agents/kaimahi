@@ -46,7 +46,7 @@ func (a *App) offlineInstallCache(b *offlineNodeBundle) error {
 	}
 	var list installNodeList
 	if a.bridgeHost != nil {
-		list, err = verifyBridgeNode(a)
+		list, err = verifyBridgeNode(a, bridgeSchedule)
 		if err != nil {
 			return err
 		}

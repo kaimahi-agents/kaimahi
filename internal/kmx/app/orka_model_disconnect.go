@@ -51,7 +51,7 @@ func (a *App) DisconnectOrkaModel(opt OrkaModelDisconnectOptions) (result OrkaMo
 		return result, modelFailure("permission_denied", err)
 	}
 	if a.bridgeHost != nil {
-		if _, err = verifyBridgeNode(a); err != nil {
+		if _, err = verifyBridgeNode(a, bridgeDisconnect); err != nil {
 			return result, modelFailure("permission_denied", err)
 		}
 	}
