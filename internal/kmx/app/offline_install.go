@@ -15,6 +15,7 @@ import (
 
 	"github.com/kaimahi-agents/kaimahi/internal/kmx/fileaccess"
 	"github.com/kaimahi-agents/kaimahi/internal/kmx/guard"
+	"github.com/kaimahi-agents/kaimahi/internal/kmx/scaffold"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -48,7 +49,11 @@ type offlineValueImage struct {
 type offlineValueWorker struct {
 	Image offlineValueImage `json:"image"`
 }
+type offlineVolume struct {
+	VolumeName string `json:"volumeName"`
+}
 type offlineValues struct {
+	SingleNode       *offlineEnabled   `json:"singleNode,omitempty"`
 	Labels           map[string]string `json:"labels"`
 	FullnameOverride string            `json:"fullnameOverride"`
 	KMX              *struct {
@@ -91,17 +96,35 @@ type offlineValues struct {
 		SessionLoader offlineValueWorker `json:"sessionLoader"`
 	} `json:"workers"`
 	Publisher struct {
-		Enabled bool              `json:"enabled"`
-		Image   offlineValueImage `json:"image"`
+		Persistence *offlineVolume    `json:"persistence,omitempty"`
+		Enabled     bool              `json:"enabled"`
+		Image       offlineValueImage `json:"image"`
 	} `json:"publisher"`
 	Store struct {
-		Persistence offlineEnabled `json:"persistence"`
+		Persistence struct {
+			Enabled    bool   `json:"enabled"`
+			VolumeName string `json:"volumeName,omitempty"`
+		} `json:"persistence"`
 	} `json:"store"`
 	SCMEgressProxy offlineEnabled `json:"scmEgressProxy"`
 	ProviderProxy  offlineEnabled `json:"providerProxy"`
 	Ingress        offlineEnabled `json:"ingress"`
 }
+
+func validateOfflineVolumes(v offlineValues) error {
+	store := v.Store.Persistence.VolumeName
+	pub := v.Publisher.Persistence
+	if store == "" && pub == nil {
+		return nil
+	}
+	if v.SingleNode == nil || !v.SingleNode.Enabled || !v.Store.Persistence.Enabled || !v.Publisher.Enabled || pub == nil || store == pub.VolumeName || scaffold.ValidateObjectName(store) != nil || scaffold.ValidateObjectName(pub.VolumeName) != nil {
+		return fmt.Errorf("offline prebinding requires two distinct volumes in a single-node profile")
+	}
+	return nil
+}
+
 type offlineInstallBundle struct {
+	singleNode          bool
 	chart, values       []byte
 	version, appVersion string
 	images              []offlineImageRow
@@ -206,6 +229,10 @@ func loadOfflineInstall(root *fileaccess.Directory, m offlineManifest, p offline
 		return nil, fmt.Errorf("offline values platform missing")
 	}
 	// The marker is added only after hashing catalog bytes: never a hash cycle.
+	if err := validateOfflineVolumes(values); err != nil {
+		return nil, err
+	}
+	bundle.singleNode = values.SingleNode != nil && values.SingleNode.Enabled
 	values.KMX = &struct {
 		Profile string `json:"offlineProfileSha256"`
 	}{m.ProfileSHA256}
@@ -279,6 +306,9 @@ func (a *App) installOfflineOrka(opt OrkaOptions) error {
 	a, err = a.offlineTarget()
 	if err != nil {
 		return err
+	}
+	if b.install.singleNode && a.bridgeHost == nil {
+		return fmt.Errorf("single-node install requires an owned k3s host")
 	}
 	a = a.offlineHelmTarget()
 	deps := []dependency{depKubectl, depHelm}
