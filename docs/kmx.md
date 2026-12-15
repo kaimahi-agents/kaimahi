@@ -1605,6 +1605,13 @@ a pinned offline bundle and a matching single-node profile. It checks the
 node before DNS rollout completes. Bridge still verifies DNS before declaring
 the guest ready. Ordinary kind clusters use the existing public steps.
 
+The paired ARM64 and AMD64 catalog in `internal/kmx/app/testdata/bridge-prebound.json`
+is a test fixture. Run `go test ./internal/kmx/app -run TestOfflinePreboundCatalog`
+to check both sets of image identities, storage settings and restricted Helm
+values. The shipped loader rejects this fixture. Enabling the step for a release
+requires reviewed, published image indexes, platform manifests and a matching
+compiled profile in both Linux builds.
+
 `kmx cluster up --step cluster --offline-bundle DIR` creates or reuses only the
 selected kind cluster from a locally cached, pinned node image. Other steps,
 an omitted step and an explicitly blank bundle refuse before configuration.
