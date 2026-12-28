@@ -143,6 +143,9 @@ func orkaDefaults(opt OrkaOptions) OrkaOptions {
 // CRDs from the verified chart are applied before Helm discovers Gateway
 // schema; the chart/controller own their generated snapshot encryption key.
 func (a *App) OrkaInstall(opt OrkaOptions) error {
+	if bridgeSelected() && opt.OfflineBundle == "" {
+		return errInvalidGuest
+	}
 	if opt.OfflineBundle != "" {
 		if opt.NoApply && opt.DryRun {
 			return fmt.Errorf("--no-apply and --dry-run cannot be used together")

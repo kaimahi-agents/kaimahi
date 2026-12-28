@@ -56,8 +56,7 @@ type Posture struct {
 	Host string
 	// Label is the human-readable posture printed in the banner.
 	Label string
-	// Local reports whether this is a genuinely local kind cluster, which
-	// is the only case that proceeds without confirmation.
+	// Local admits verified kind clusters and explicitly bound Bridge guests.
 	Local bool
 }
 
@@ -169,6 +168,7 @@ func Classify(cfg *Kubeconfig, context string) (Posture, error) {
 
 // Request is one call on the guard.
 type Request struct {
+	Bridge *BridgeHost
 	// Action is the sentence printed after "about to:".
 	Action string
 	// Context is the kube context the action would land on.
@@ -230,6 +230,9 @@ func CheckContext(ctx context.Context, cfg *Kubeconfig, req Request, out io.Writ
 		return fmt.Errorf("kube-guard: confirmation cancelled — nothing was applied: %w", err)
 	}
 	posture, err := Classify(cfg, req.Context)
+	if req.Bridge != nil {
+		posture, err = req.Bridge.posture(cfg, req)
+	}
 	if err != nil {
 		return fmt.Errorf("kube-guard: %w", err)
 	}

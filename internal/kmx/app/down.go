@@ -23,6 +23,9 @@ import (
 // So the container engine is asked first, and a cluster the kubeconfig
 // cannot vouch for needs a confirmation naming it.
 func (a *App) Down() error {
+	if bridgeSelected() {
+		return errInvalidGuest
+	}
 	if err := a.preflight(depKind, depKubectl, a.engineDependency()); err != nil {
 		return err
 	}

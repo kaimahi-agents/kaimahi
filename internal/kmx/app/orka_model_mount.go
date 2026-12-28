@@ -106,15 +106,15 @@ func (a *App) checkModelNodeMounts() error {
 	if err != nil {
 		return err
 	}
-	raw, err := a.offlineCapture("kind", "get", "nodes", "--name", a.Cfg.KindCluster)
+	return nodeAccessFor(a).checkMount(identity)
+}
+func (k kindNodes) checkMount(identity string) error {
+	a := k.a
+	names, err := k.nodes(nil)
 	if err != nil {
 		return err
 	}
-	names, err := offlineNodeNames(raw)
-	if err != nil {
-		return err
-	}
-	raw, err = a.offlineCapture("docker", "ps", "-a", "--filter", "label=io.x-k8s.kind.cluster="+a.Cfg.KindCluster, "--format", "{{.Names}}")
+	raw, err := a.offlineCapture("docker", "ps", "-a", "--filter", "label=io.x-k8s.kind.cluster="+a.Cfg.KindCluster, "--format", "{{.Names}}")
 	if err != nil {
 		return err
 	}
@@ -159,4 +159,29 @@ func modelImageID(value string) bool {
 	}
 	_, err := hex.DecodeString(value[7:])
 	return err == nil
+}
+
+func (k k3sNode) checkMount(identity string) error {
+	a := k.a
+	raw, err := a.offlineCapture("findmnt", "-rn", "-R", "-M", modelCredentialDir, "-o", "TARGET,FSTYPE,FSROOT,OPTIONS")
+	fields := strings.Fields(string(raw))
+	if err != nil || len(fields) != 4 || fields[0] != modelCredentialDir || fields[1] != "tmpfs" || fields[2] != "/" {
+		return fmt.Errorf("credential host mount is missing, nested or ambiguous")
+	}
+	flags := strings.Split(fields[3], ",")
+	for _, flag := range []string{"ro", "dev", "suid", "exec"} {
+		if slices.Contains(flags, flag) {
+			return fmt.Errorf("incompatible credential host mount")
+		}
+	}
+	for _, flag := range []string{"rw", "nodev", "nosuid", "noexec"} {
+		if !slices.Contains(flags, flag) {
+			return fmt.Errorf("incompatible credential host mount")
+		}
+	}
+	after, err := a.modelMountSource()
+	if err != nil || identity != after {
+		return fmt.Errorf("credential host mount changed")
+	}
+	return nil
 }

@@ -24,7 +24,9 @@
 // against an embedded catalog. The source-packaged 7916cd1c and 3cb1f0df profiles
 // record chart provenance and enable restricted AI workers; 3cb1f0df adds Task
 // cancel support. The 59703d6e profile is retained unchanged.
-// Cluster bring-up reads only pinned node evidence;
+// Bridge may supply KMX_CLUSTER_DESCRIPTOR to verify its running Linux k3s
+// guest and its credential tmpfs. The guest owns lifecycle and image imports.
+// Offline kind bring-up reads only pinned node evidence,
 // no-provider Orka install additionally verifies retained chart/image bytes,
 // generated values, local rendering and every schedulable node CRI reference.
 // Neither provisions tools or imports/pulls images. Offline reuse binds the
@@ -114,6 +116,7 @@ func (a *App) testCommandVerb() string {
 // App carries the resolved configuration and the streams every command
 // writes to.
 type App struct {
+	bridgeHost *guard.BridgeHost
 	// FileRunner is the embedded preview dependency; nil refuses file execution.
 	FileRunner      agentpreview.Runner
 	chatClusterName string

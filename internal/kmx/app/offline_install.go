@@ -259,8 +259,10 @@ func (a *App) installOfflineOrka(opt OrkaOptions) error {
 	if err := a.operationContext().Err(); err != nil {
 		return err
 	}
-	if err := a.validateKindTarget(); err != nil {
-		return err
+	if !bridgeSelected() {
+		if err := a.validateKindTarget(); err != nil {
+			return err
+		}
 	}
 	resolve := runningOfflineIdentity
 	if a.offlineIdentity != nil {
@@ -279,7 +281,11 @@ func (a *App) installOfflineOrka(opt OrkaOptions) error {
 		return err
 	}
 	a = a.offlineHelmTarget()
-	for _, dep := range []dependency{depKind, depKubectl, a.engineDependency(), depHelm} {
+	deps := []dependency{depKubectl, depHelm}
+	if a.bridgeHost == nil {
+		deps = []dependency{depKind, depKubectl, a.engineDependency(), depHelm}
+	}
+	for _, dep := range deps {
 		if _, err := exec.LookPath(dep.name); err != nil {
 			return fmt.Errorf("offline install: %s is not on PATH", dep.name)
 		}
@@ -287,14 +293,20 @@ func (a *App) installOfflineOrka(opt OrkaOptions) error {
 			return err
 		}
 	}
-	if err := a.verifyOfflineNodeImage(b, b.node.LocalRef); err != nil {
-		return err
+	if a.bridgeHost == nil {
+		if err := a.verifyOfflineNodeImage(b, b.node.LocalRef); err != nil {
+			return err
+		}
 	}
 	if err := a.renderOfflineChart(b.install); err != nil {
 		return err
 	}
 	if opt.NoApply {
-		a.notef("--no-apply: local artifacts, render and outer cache verified; target cache, ownership and readiness unchecked. Nothing written.")
+		if a.bridgeHost != nil {
+			a.notef("--no-apply: local artifacts and render verified; target cache, ownership and readiness unchecked. Nothing written.")
+		} else {
+			a.notef("--no-apply: local artifacts, render and outer cache verified; target cache, ownership and readiness unchecked. Nothing written.")
+		}
 		return nil
 	}
 	if err := a.offlineInstallCache(b); err != nil {
@@ -520,7 +532,7 @@ func (a *App) offlineInstallGuard() error {
 	if a.InvocationCommand != "" {
 		command = a.InvocationCommand
 	}
-	return guard.CheckContext(a.operationContext(), cfg, guard.Request{Action: "install native offline Orka", Context: a.Cfg.KubeContext, Source: a.Cfg.ContextSource, Namespaces: OrkaNamespace, Confirm: a.Cfg.Confirm, Command: command, MustBeKnown: true}, a.Err, a.Stdin)
+	return guard.CheckContext(a.operationContext(), cfg, guard.Request{Bridge: a.bridgeHost, Action: "install native offline Orka", Context: a.Cfg.KubeContext, Source: a.Cfg.ContextSource, Namespaces: OrkaNamespace, Confirm: a.Cfg.Confirm, Command: command, MustBeKnown: true}, a.Err, a.Stdin)
 }
 
 // The projection excludes generated Secret bytes and compares only execution

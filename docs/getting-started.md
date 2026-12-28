@@ -186,7 +186,7 @@ can leave completed resources in place.
 
 ### The whole runtime
 
-To prepare the runtime without creating an Agent, use `kmx cluster up` instead of quickstart:
+To prepare the kind runtime without creating an Agent, use `kmx cluster up` instead of quickstart:
 
 ```bash
 kmx cluster up
@@ -198,6 +198,10 @@ kmx chat --namespace orka-system <agent-name>
 `kmx cluster up` brings up kind, keyless Ollama with the configured `MODEL`, and pinned
 Orka with its Provider and Task result-reader account. It deploys **no Agent**.
 Orka chat is a session; a message after the name is its first turn, not a one-shot.
+
+These setup commands are for kind. If Bridge owns a running k3s guest, see the
+[guest settings](kmx.md#settings) and [native Orka bundle install](kmx.md#native-orka-install).
+Bridge manages guest lifecycle; `kmx cluster down` does not tear it down.
 
 For a cluster that already exists, pass its context explicitly so the exported
 `KUBE_CTX` above cannot select the tutorial cluster:
