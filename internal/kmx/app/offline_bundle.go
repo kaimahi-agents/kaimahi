@@ -30,6 +30,12 @@ var offlineRestrictedProfileJSON []byte
 //go:embed offline_profiles/orka-3cb1f0df-native-v1.json
 var offlineCancelProfileJSON []byte
 
+// Offline installs that serve the Orka dashboard: the Task-cancel profile's
+// pins with only the controller's web dashboard enabled.
+//
+//go:embed offline_profiles/orka-3cb1f0df-native-dashboard-v1.json
+var offlineDashboardProfileJSON []byte
+
 const offlineJSONLimit = 1 << 20
 
 type offlinePlatform struct {
@@ -380,6 +386,8 @@ func loadOfflineBundle(dir string, identity offlineKMXIdentity, install bool) (*
 		profileJSON = offlineRestrictedProfileJSON
 	case "orka-3cb1f0df-native/v1":
 		profileJSON = offlineCancelProfileJSON
+	case "orka-3cb1f0df-native-dashboard/v1":
+		profileJSON = offlineDashboardProfileJSON
 	default:
 		return nil, fmt.Errorf("offline schema, profile hash or source identity is not supported")
 	}
@@ -400,7 +408,7 @@ func loadOfflineBundle(dir string, identity offlineKMXIdentity, install bool) (*
 	if m.KMX != identity {
 		return nil, fmt.Errorf("offline kmx version, revision or executable hash mismatch")
 	}
-	if err := validateOfflineShape(m); err != nil {
+	if err := validateOfflineShape(m, offlineDashboard(p, m.Platform.Architecture)); err != nil {
 		return nil, err
 	}
 	n := m.Node
@@ -436,14 +444,25 @@ func loadOfflineBundle(dir string, identity offlineKMXIdentity, install bool) (*
 	return bundle, nil
 }
 
-func validateOfflineShape(m offlineManifest) error {
+// The compiled profile alone decides whether the dashboard is served; the
+// manifest must state the same, never infer or enable it.
+func offlineDashboard(p offlineProfile, arch string) bool {
+	return p.Install != nil && p.Install.Values[arch].Controller.Dashboard.Enabled
+}
+
+func validateOfflineShape(m offlineManifest, dashboard bool) error {
 	for _, f := range []offlineFileRow{m.Chart, m.Artifacts} {
 		if !offlinePath(f.Path) || !offlineHex(f.SHA256, 64) {
 			return fmt.Errorf("invalid chart/artifacts path or sha256")
 		}
 	}
 	enabled := strings.Fields("controller ai-worker general-worker publisher session-loader scm-egress-proxy store")
-	disabled := strings.Fields("acp-codex-runtime acp-claude-runtime acp-copilot-runtime acp-opencode-runtime provider-proxy toolboxes execution-workspace-dispatch substrate-mcp-tools connectors dashboard agent-hosts ingress")
+	disabled := strings.Fields("acp-codex-runtime acp-claude-runtime acp-copilot-runtime acp-opencode-runtime provider-proxy toolboxes execution-workspace-dispatch substrate-mcp-tools connectors agent-hosts ingress")
+	if dashboard {
+		enabled = append(enabled, "dashboard")
+	} else {
+		disabled = append(disabled, "dashboard")
+	}
 	if len(m.Components) != len(enabled)+len(disabled) {
 		return fmt.Errorf("components must contain the complete fixed map")
 	}

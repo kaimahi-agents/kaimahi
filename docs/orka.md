@@ -134,6 +134,10 @@ fixture-only private-endpoint allowance. Existing profiles, kind and BusyBox pin
 are unchanged. See the [exact retained chart and image bindings](kmx.md#task-cancel-source-profile).
 Both-platform metadata and Helm tests are not live cancellation or guest proof.
 
+The additive `orka-3cb1f0df-native-dashboard/v1` profile is identical except that
+the controller serves the web dashboard (`controller.dashboard.enabled=true`).
+See the [dashboard profile](kmx.md#dashboard-source-profile).
+
 Exact healthy reuse compares all custom values and live workload execution
 settings, preserves chart data/keys and reconciles only the result reader.
 Foreign, online, changed, partial and orphan state refuse without repair.
